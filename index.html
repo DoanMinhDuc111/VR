@@ -8,28 +8,43 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #05070c; color: #f8fafc;
+      overflow: hidden; background: #000000; color: #ffffff;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     #vr-canvas {
       position: fixed; inset: 0; width: 100%; height: 100%;
       display: block; z-index: 1;
     }
-    .icon-btn {
-      position: fixed; top: 18px; width: 42px; height: 42px;
-      border: none; background: transparent; color: rgba(255,255,255,0.88);
-      font-size: 24px; line-height: 1; display: flex; align-items: center; justify-content: center;
+    .hud-icon-btn {
+      position: fixed; top: 16px; width: 32px; height: 32px;
+      padding: 0; border: none; background: transparent;
+      color: rgba(255, 255, 255, 0.92);
+      display: flex; align-items: center; justify-content: center;
       cursor: pointer; z-index: 20;
     }
     #btn-close { left: 18px; }
-    #btn-gear { right: 18px; font-size: 22px; }
+    #btn-gear { right: 18px; }
+    .hud-icon-btn svg {
+      width: 22px; height: 22px;
+      display: block;
+    }
   </style>
 </head>
 <body>
   <canvas id="vr-canvas"></canvas>
 
-  <button id="btn-close" class="icon-btn" type="button" title="Đặt lại hướng nhìn" onclick="resetPose()">×</button>
-  <button id="btn-gear" class="icon-btn" type="button" title="Ẩn chuột / khóa góc nhìn" onclick="togglePointerLock()">⚙</button>
+  <button id="btn-close" class="hud-icon-btn" type="button" title="Đặt lại hướng nhìn" onclick="resetPose()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+      <line x1="6" y1="6" x2="18" y2="18"></line>
+      <line x1="18" y1="6" x2="6" y2="18"></line>
+    </svg>
+  </button>
+
+  <button id="btn-gear" class="hud-icon-btn" type="button" title="Ẩn chuột / khóa góc nhìn" onclick="togglePointerLock()">
+    <svg viewBox="0 0 24 24" fill="currentColor">
+      <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/>
+    </svg>
+  </button>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
@@ -183,9 +198,11 @@
               col = sampleEye(uTexR, rUv);
             }
 
+            // Thanh kẻ trắng ở giữa hạ thấp xuống nửa dưới giống mẫu
+            // Trong UV: vUv.y = 0 là mép dưới, vUv.y = 0.5 là giữa màn hình
             float distCenterX = abs(vUv.x - 0.5);
-            if (distCenterX < 0.0014 && abs(vUv.y - 0.44) < 0.14) {
-              col = mix(col, vec3(0.95), 0.75);
+            if (distCenterX < 0.0014 && vUv.y >= 0.01 && vUv.y <= 0.44) {
+              col = mix(col, vec3(0.95), 0.85);
             }
 
             gl_FragColor = vec4(col, 1.0);
