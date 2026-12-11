@@ -18,7 +18,7 @@
     .hud-icon-btn {
       position: fixed; top: 18px; width: 32px; height: 32px;
       padding: 0; border: none; background: transparent;
-      color: rgba(255, 255, 255, 0.94);
+      color: rgba(255, 255, 255, 0.95);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; z-index: 20;
     }
@@ -33,14 +33,14 @@
 <body>
   <canvas id="vr-canvas"></canvas>
 
-  <button id="btn-close" class="hud-icon-btn" type="button" title="Đặt lại hướng nhìn" onclick="resetPose()">
+  <button id="btn-close" class="hud-icon-btn" type="button" title="Đặt lại hướng nhìn / bật cảm biến" onclick="onCloseBtn()">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
       <line x1="6" y1="6" x2="18" y2="18"></line>
       <line x1="18" y1="6" x2="6" y2="18"></line>
     </svg>
   </button>
 
-  <button id="btn-gear" class="hud-icon-btn" type="button" title="Ẩn chuột / khóa góc nhìn" onclick="togglePointerLock()">
+  <button id="btn-gear" class="hud-icon-btn" type="button" title="Cảm biến / khóa chuột" onclick="onGearBtn()">
     <svg viewBox="0 0 24 24" fill="currentColor">
       <path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.03-1.58zM12 15.6A3.6 3.6 0 1 1 15.6 12 3.6 3.6 0 0 1 12 15.6z"/>
     </svg>
@@ -55,17 +55,17 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x23395d);
-      scene.fog = new THREE.FogExp2(0x23395d, 0.007);
+      scene.background = new THREE.Color(0x9fb8d8);
+      scene.fog = new THREE.FogExp2(0x9fb8d8, 0.0055);
 
-      scene.add(new THREE.HemisphereLight(0xc2daff, 0x2a384c, 1.35));
-      const sun = new THREE.DirectionalLight(0xfff6e2, 1.4);
-      sun.position.set(16, 26, 14);
+      scene.add(new THREE.HemisphereLight(0xf8fbff, 0x7a8b99, 1.55));
+      const sun = new THREE.DirectionalLight(0xfffaf0, 1.45);
+      sun.position.set(16, 28, 16);
       scene.add(sun);
 
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(240, 240),
-        new THREE.MeshStandardMaterial({ color: 0x4b7750, roughness: 0.88 })
+        new THREE.MeshStandardMaterial({ color: 0x79a374, roughness: 0.85 })
       );
       ground.rotation.x = -Math.PI / 2;
       scene.add(ground);
@@ -79,11 +79,11 @@
       const curve = new THREE.CatmullRomCurve3(pathPts, true);
       const pathGeo = new THREE.TubeGeometry(curve, 110, 3.2, 6, true);
       pathGeo.scale(1, 0.02, 1);
-      scene.add(new THREE.Mesh(pathGeo, new THREE.MeshStandardMaterial({ color: 0x526075, roughness: 0.78 })));
+      scene.add(new THREE.Mesh(pathGeo, new THREE.MeshStandardMaterial({ color: 0x8b95a5, roughness: 0.78 })));
 
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0xb07d4f, roughness: 0.8 });
-      const accentMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.68 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0xc89666, roughness: 0.76 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.45 });
 
       const pillars = [
         [-8, -14], [-2, -14], [4, -14], [10, -14],
@@ -104,7 +104,7 @@
 
       const table = new THREE.Mesh(
         new THREE.BoxGeometry(3.2, 1.0, 1.5),
-        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7 })
+        new THREE.MeshStandardMaterial({ color: 0x9c6644, roughness: 0.7 })
       );
       table.position.set(3.5, 0.5, -8.5);
       scene.add(table);
@@ -116,8 +116,8 @@
       exhibit.position.set(-2.5, 0.65, -9.5);
       scene.add(exhibit);
 
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d46, roughness: 0.82 });
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7f5539, roughness: 0.9 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x4d8b5c, roughness: 0.8 });
       for (let i = 0; i < 24; i++) {
         const pt = curve.getPointAt(i / 24);
         const tan = curve.getTangentAt(i / 24).normalize();
@@ -139,8 +139,8 @@
       scene.add(rig);
 
       const ipd = 0.064;
-      const camL = new THREE.PerspectiveCamera(78, 0.86, 0.1, 220);
-      const camR = new THREE.PerspectiveCamera(78, 0.86, 0.1, 220);
+      const camL = new THREE.PerspectiveCamera(78, 0.88, 0.1, 220);
+      const camR = new THREE.PerspectiveCamera(78, 0.88, 0.1, 220);
       camL.position.set(-ipd / 2, 0, 0);
       camR.position.set(ipd / 2, 0, 0);
       rig.add(camL, camR);
@@ -169,34 +169,30 @@
           uniform vec2 uResolution;
           varying vec2 vUv;
 
-          // Tính tọa độ vuông góc theo pixel để hai mắt luôn bằng nhau, bo góc rõ nét và sát nhau
           vec3 renderLensEye(sampler2D tex, vec2 fragCoord, vec2 eyeCenterPx, vec2 eyeHalfSizePx) {
             vec2 delta = (fragCoord - eyeCenterPx) / eyeHalfSizePx;
             if (abs(delta.x) > 1.05 || abs(delta.y) > 1.05) {
               return vec3(0.0);
             }
 
-            // Biến dạng gối đầu nhẹ chuẩn Google Cardboard
-            float r2 = dot(delta * 0.88, delta * 0.88);
-            float k1 = 0.14;
+            float r2 = dot(delta * 0.9, delta * 0.9);
+            float k1 = 0.15;
             float k2 = 0.04;
             vec2 warped = delta * (1.0 + k1 * r2 + k2 * r2 * r2);
 
-            // Hình dạng khung thấu kính bo cong 4 góc rõ nét như ảnh mẫu
             vec2 q = abs(warped);
             float cornerDist = length(max(q - vec2(0.85, 0.83), 0.0));
-            // Viền cắt sắc nét trên nền đen
-            float insideMask = 1.0 - smoothstep(0.068, 0.078, cornerDist);
+            float insideMask = 1.0 - smoothstep(0.066, 0.076, cornerDist);
 
             vec2 sampleUv = warped * 0.5 + 0.5;
             if (sampleUv.x < 0.002 || sampleUv.x > 0.998 || sampleUv.y < 0.002 || sampleUv.y > 0.998 || insideMask <= 0.001) {
               return vec3(0.0);
             }
 
-            // Đường viền mảnh rõ ràng ngay sát mép khung thấu kính
-            float rimHighlight = smoothstep(0.056, 0.068, cornerDist) * insideMask;
+            // Viền khung thấu kính rõ nét trên nền đen
+            float rimLine = smoothstep(0.054, 0.066, cornerDist) * insideMask;
             vec3 texCol = texture2D(tex, sampleUv).rgb;
-            texCol = mix(texCol, vec3(0.02), rimHighlight * 0.65);
+            texCol = mix(texCol, vec3(0.03), rimLine * 0.7);
             return texCol * insideMask;
           }
 
@@ -205,12 +201,13 @@
             float midX = uResolution.x * 0.5;
             float midY = uResolution.y * 0.5;
 
-            // Chiều cao khung kính lấy theo chiều cao màn hình, bề ngang gọn theo tỉ lệ mẫu
-            float eyeHalfH = uResolution.y * 0.275;
-            float eyeHalfW = eyeHalfH * 0.84;
+            // Kích thước thấu kính cân đối lớn hơn và sát nhau hơn giống ảnh mẫu
+            bool isLandscape = uResolution.x >= uResolution.y;
+            float eyeHalfH = isLandscape ? (uResolution.y * 0.35) : (uResolution.y * 0.17);
+            float eyeHalfW = eyeHalfH * 0.88;
 
-            // Khoảng cách tâm hai mắt hẹp để hai khung kính nằm gần nhau quanh tâm giữa
-            float gapHalfPx = max(6.0, uResolution.x * 0.006);
+            // Khoảng cách hẹp giữa hai ô kính sát vạch chia giữa
+            float gapHalfPx = max(3.0, uResolution.x * 0.003);
             vec2 leftCenterPx = vec2(midX - gapHalfPx - eyeHalfW, midY);
             vec2 rightCenterPx = vec2(midX + gapHalfPx + eyeHalfW, midY);
 
@@ -221,11 +218,11 @@
               col = renderLensEye(uTexR, fragCoord, rightCenterPx, vec2(eyeHalfW, eyeHalfH));
             }
 
-            // Thanh kẻ trắng rất mảnh ở giữa và hạ thấp xuống nửa dưới đúng như mẫu
+            // Thanh kẻ trắng mảnh ở giữa và nằm gọn ở phần nửa dưới
             float distFromCenterX = abs(fragCoord.x - midX);
-            float lineBottomY = uResolution.y * 0.23;
-            float lineTopY = uResolution.y * 0.44;
-            if (distFromCenterX <= 0.65 && fragCoord.y >= lineBottomY && fragCoord.y <= lineTopY) {
+            float lineBottomY = midY - eyeHalfH * 1.18;
+            float lineTopY = midY - eyeHalfH * 0.12;
+            if (distFromCenterX <= 0.6 && fragCoord.y >= lineBottomY && fragCoord.y <= lineTopY) {
               col = vec3(0.95);
             }
 
@@ -235,26 +232,41 @@
       });
       compScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat));
 
-      let yaw = 0, pitch = 0;
+      let yaw = 0, pitch = 0, hasSensor = false;
       const keys = Object.create(null);
 
-      window.resetPose = function () {
+      function onOrientation(e) {
+        if (e.alpha === null || e.beta === null) return;
+        hasSensor = true;
+        yaw = -THREE.MathUtils.degToRad(e.alpha);
+        pitch = THREE.MathUtils.degToRad(THREE.MathUtils.clamp((e.beta - 45) * 0.5, -28, 28));
+      }
+
+      async function enableSensorIfNeeded() {
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          await DeviceOrientationEvent.requestPermission().catch(() => {});
+        }
+        window.addEventListener("deviceorientation", onOrientation, { passive: true });
+      }
+
+      window.onCloseBtn = function () {
         yaw = 0;
         pitch = 0;
         rig.position.set(1, 1.95, 7.5);
       };
 
-      window.togglePointerLock = function () {
+      window.onGearBtn = async function () {
+        await enableSensorIfNeeded();
         if (document.pointerLockElement === canvas) {
           document.exitPointerLock();
         } else if (canvas.requestPointerLock) {
-          canvas.requestPointerLock();
+          try { canvas.requestPointerLock(); } catch (e) {}
         }
       };
 
       canvas.addEventListener("click", function () {
         if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
-          canvas.requestPointerLock();
+          try { canvas.requestPointerLock(); } catch (e) {}
         }
       });
 
@@ -271,7 +283,7 @@
           pitch = THREE.MathUtils.clamp(pitch - (e.movementY || 0) * 0.002, -0.65, 0.65);
           return;
         }
-        if (!dragging) return;
+        if (!dragging || hasSensor) return;
         yaw -= (e.clientX - px) * 0.004;
         pitch = THREE.MathUtils.clamp(pitch - (e.clientY - py) * 0.003, -0.65, 0.65);
         px = e.clientX;
@@ -302,8 +314,8 @@
         const eyeSize = Math.max(512, Math.min(1280, Math.floor(Math.max(w * 0.5, h))));
         rtL.setSize(eyeSize, eyeSize);
         rtR.setSize(eyeSize, eyeSize);
-        camL.aspect = 0.86;
-        camR.aspect = 0.86;
+        camL.aspect = 0.88;
+        camR.aspect = 0.88;
         camL.updateProjectionMatrix();
         camR.updateProjectionMatrix();
       }
