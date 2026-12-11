@@ -16,14 +16,14 @@
       display: block; z-index: 1;
     }
     .hud-icon-btn {
-      position: fixed; top: 16px; width: 32px; height: 32px;
+      position: fixed; top: 18px; width: 32px; height: 32px;
       padding: 0; border: none; background: transparent;
-      color: rgba(255, 255, 255, 0.92);
+      color: rgba(255, 255, 255, 0.94);
       display: flex; align-items: center; justify-content: center;
       cursor: pointer; z-index: 20;
     }
-    #btn-close { left: 18px; }
-    #btn-gear { right: 18px; }
+    #btn-close { left: 20px; }
+    #btn-gear { right: 20px; }
     .hud-icon-btn svg {
       width: 22px; height: 22px;
       display: block;
@@ -55,12 +55,12 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
 
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x22385a);
-      scene.fog = new THREE.FogExp2(0x22385a, 0.0075);
+      scene.background = new THREE.Color(0x23395d);
+      scene.fog = new THREE.FogExp2(0x23395d, 0.007);
 
-      scene.add(new THREE.HemisphereLight(0xb8d4ff, 0x2c3a4f, 1.3));
-      const sun = new THREE.DirectionalLight(0xfff6e0, 1.35);
-      sun.position.set(18, 28, 16);
+      scene.add(new THREE.HemisphereLight(0xc2daff, 0x2a384c, 1.35));
+      const sun = new THREE.DirectionalLight(0xfff6e2, 1.4);
+      sun.position.set(16, 26, 14);
       scene.add(sun);
 
       const ground = new THREE.Mesh(
@@ -96,10 +96,10 @@
       });
 
       const floorDeck = new THREE.Mesh(
-        new THREE.BoxGeometry(14, 0.06, 14),
+        new THREE.BoxGeometry(12, 0.04, 12),
         woodMat
       );
-      floorDeck.position.set(1, 0.03, -7);
+      floorDeck.position.set(1, 0.02, -8);
       scene.add(floorDeck);
 
       const table = new THREE.Mesh(
@@ -135,12 +135,12 @@
       }
 
       const rig = new THREE.Group();
-      rig.position.set(1, 1.9, 6.5);
+      rig.position.set(1, 1.95, 7.5);
       scene.add(rig);
 
       const ipd = 0.064;
-      const camL = new THREE.PerspectiveCamera(78, 1, 0.1, 220);
-      const camR = new THREE.PerspectiveCamera(78, 1, 0.1, 220);
+      const camL = new THREE.PerspectiveCamera(78, 1.06, 0.1, 220);
+      const camR = new THREE.PerspectiveCamera(78, 1.06, 0.1, 220);
       camL.position.set(-ipd / 2, 0, 0);
       camR.position.set(ipd / 2, 0, 0);
       rig.add(camL, camR);
@@ -154,7 +154,7 @@
         uniforms: {
           uTexL: { value: rtL.texture },
           uTexR: { value: rtR.texture },
-          uAspect: { value: window.innerWidth / Math.max(window.innerHeight, 1) }
+          uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
         },
         vertexShader: `
           varying vec2 vUv;
@@ -166,47 +166,64 @@
         fragmentShader: `
           uniform sampler2D uTexL;
           uniform sampler2D uTexR;
-          uniform float uAspect;
+          uniform vec2 uResolution;
           varying vec2 vUv;
 
-          // Kéo hai ô thấu kính lại gần tâm màn hình hơn để thu hẹp khoảng cách giữa hai mắt
-          vec3 evalEye(sampler2D tex, vec2 uv, vec2 center, vec2 halfSpan) {
-            vec2 delta = (uv - center) / halfSpan;
-            if (abs(delta.x) > 1.0 || abs(delta.y) > 1.0) {
+          // Tính tọa độ chuẩn hóa theo chiều cao màn hình để hai mắt luôn bằng nhau và cân đối
+          vec3 renderLensEye(sampler2D tex, vec2 uv, float centerXNorm, float eyeHalfW, float eyeHalfH) {
+            float aspect = uResolution.x / max(uResolution.y, 1.0);
+            // Quy đổi uv (0..1) sang hệ tọa độ ngang tương đương chiều cao (y trong [-1, 1], x tỉ lệ theo aspect)
+            vec2 pScreen = vec2((uv.x - centerXNorm) * aspect, (uv.y - 0.5) * 2.0);
+            vec2 n = vec2(pScreen.x / eyeHalfW, pScreen.y / eyeHalfH);
+
+            // Biến dạng thấu kính gối đầu nhẹ chuẩn Google Cardboard
+            float r2 = dot(n * 0.92, n * 0.92);
+            float k1 = 0.16;
+            float k2 = 0.06;
+            vec2 d = n * (1.0 + k1 * r2 + k2 * r2 * r2);
+
+            // Hình dạng khung thấu kính bo cong 4 cạnh rõ nét như ảnh mẫu
+            vec2 q = abs(d);
+            float cornerDist = length(max(q - vec2(0.84, 0.82), 0.0));
+            // Viền rõ nét trên nền đen
+            float edgeMask = 1.0 - smoothstep(0.055, 0.072, cornerDist);
+
+            vec2 sampleUv = d * 0.5 + 0.5;
+            if (sampleUv.x < 0.003 || sampleUv.x > 0.997 || sampleUv.y < 0.003 || sampleUv.y > 0.997 || edgeMask <= 0.001) {
               return vec3(0.0);
             }
 
-            vec2 p = delta;
-            float r2 = dot(p * 0.95, p * 0.95);
-            float k1 = 0.18;
-            float k2 = 0.07;
-            vec2 warped = p * (1.0 + k1 * r2 + k2 * r2 * r2);
-
-            vec2 box = abs(warped);
-            float cornerDist = length(max(box - vec2(0.84, 0.80), 0.0));
-            float mask = 1.0 - smoothstep(0.07, 0.13, cornerDist);
-
-            vec2 sampleUv = warped * 0.5 + 0.5;
-            if (sampleUv.x < 0.002 || sampleUv.x > 0.998 || sampleUv.y < 0.002 || sampleUv.y > 0.998) {
-              return vec3(0.0);
-            }
-            return texture2D(tex, sampleUv).rgb * mask;
+            // Viền mảnh sắc sảo ở sát mép khung thấu kính
+            float borderLine = smoothstep(0.042, 0.055, cornerDist) * edgeMask;
+            vec3 texCol = texture2D(tex, sampleUv).rgb;
+            texCol = mix(texCol, vec3(0.04), borderLine * 0.45);
+            return texCol * edgeMask;
           }
 
           void main() {
-            // Hai khung kính nằm gọn gần giữa màn hình, cách nhau chỉ một khe hẹp
-            vec2 halfSpan = vec2(0.205, 0.255);
-            vec2 centerL = vec2(0.282, 0.50);
-            vec2 centerR = vec2(0.718, 0.50);
+            float aspect = uResolution.x / max(uResolution.y, 1.0);
 
-            vec3 colL = evalEye(uTexL, vUv, centerL, halfSpan);
-            vec3 colR = evalEye(uTexR, vUv, centerR, halfSpan);
-            vec3 col = colL + colR;
+            // Kích thước mỗi mắt tính theo chiều cao màn hình (y: -1..1) để 2 mắt luôn đều nhau
+            float eyeHalfH = 0.54;
+            float eyeHalfW = eyeHalfH * 0.56;
 
-            // Vạch trắng ở giữa mảnh hơn và nằm ở nửa dưới như ảnh mẫu
+            // Khoảng cách tâm hai mắt gần nhau, đối xứng qua tâm x = 0.5
+            float centerOffsetScreen = eyeHalfW + 0.014;
+            float leftCenterUvX = 0.5 - centerOffsetScreen / aspect;
+            float rightCenterUvX = 0.5 + centerOffsetScreen / aspect;
+
+            vec3 col = vec3(0.0);
+            if (vUv.x < 0.5) {
+              col = renderLensEye(uTexL, vUv, leftCenterUvX, eyeHalfW, eyeHalfH);
+            } else {
+              col = renderLensEye(uTexR, vUv, rightCenterUvX, eyeHalfW, eyeHalfH);
+            }
+
+            // Thanh kẻ trắng mảnh ở giữa, hạ thấp xuống nửa dưới đúng như mẫu
+            float pxWidth = 1.0 / max(uResolution.x, 1.0);
             float distCenterX = abs(vUv.x - 0.5);
-            if (distCenterX < 0.00055 && vUv.y >= 0.22 && vUv.y <= 0.43) {
-              col = mix(col, vec3(0.95), 0.82);
+            if (distCenterX <= pxWidth * 0.85 && vUv.y >= 0.24 && vUv.y <= 0.44) {
+              col = vec3(0.92);
             }
 
             gl_FragColor = vec4(col, 1.0);
@@ -221,7 +238,7 @@
       window.resetPose = function () {
         yaw = 0;
         pitch = 0;
-        rig.position.set(1, 1.9, 6.5);
+        rig.position.set(1, 1.95, 7.5);
       };
 
       window.togglePointerLock = function () {
@@ -275,12 +292,15 @@
         const h = window.innerHeight;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         renderer.setSize(w, h);
-        compMat.uniforms.uAspect.value = w / Math.max(h, 1);
+        compMat.uniforms.uResolution.value.set(
+          renderer.domElement.width,
+          renderer.domElement.height
+        );
         const eyeSize = Math.max(512, Math.min(1280, Math.floor(Math.max(w * 0.5, h))));
         rtL.setSize(eyeSize, eyeSize);
         rtR.setSize(eyeSize, eyeSize);
-        camL.aspect = 1.05;
-        camR.aspect = 1.05;
+        camL.aspect = 1.06;
+        camR.aspect = 1.06;
         camL.updateProjectionMatrix();
         camR.updateProjectionMatrix();
       }
