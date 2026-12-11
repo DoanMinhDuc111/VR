@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Cardboard VR - Khám Phá Không Gian</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #090d16;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #f4f7fb;
+    }
+
+    #vr-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Lớp phủ giao diện chia đôi màn hình kiểu Google Cardboard */
+    #cardboard-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      display: none;
+    }
+
+    #cardboard-overlay.active {
+      display: block;
+    }
+
+    .eye-pane {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 50%;
+      overflow: hidden;
+    }
+
+    .eye-pane.left {
+      left: 0;
+    }
+
+    .eye-pane.right {
+      right: 0;
+    }
+
+    .lens-vignette {
+      position: absolute;
+      inset: 10px 14px;
+      border-radius: 56px;
+      box-shadow:
+        inset 0 0 28px 10px rgba(0, 0, 0, 0.78),
+        0 0 0 999px rgba(0, 0, 0, 0.55);
+    }
+
+    .center-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 50%;
+      width: 2px;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.75);
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      position: fixed;
+      top: 14px;
+      width: 38px;
+      height: 38px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(12, 16, 26, 0.65);
+      color: #ffffff;
+      font-size: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      z-index: 20;
+    }
+
+    #btn-exit-vr {
+      left: 16px;
+      display: none;
+    }
+
+    #btn-exit-vr.visible {
+      display: flex;
+    }
+
+    #btn-recenter {
+      right: 16px;
+      display: none;
+    }
+
+    #btn-recenter.visible {
+      display: flex;
+    }
+
+    /* Nút điều khiển di chuyển gọn ở đáy màn hình */
+    #move-controls {
+      position: fixed;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      gap: 10px;
+      background: rgba(12, 16, 26, 0.62);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(6px);
+    }
+
+    .move-btn {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #eef3fa;
+      background: rgba(255, 255, 255, 0.12);
+      cursor: pointer;
+    }
+
+    .move-btn:active,
+    .move-btn.active {
+      background: #38bdf8;
+      color: #06101c;
+    }
+
+    /* Màn hình khởi động gọn trên iPhone */
+    #start-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: rgba(9, 13, 22, 0.9);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal-card {
+      max-width: 400px;
+      width: 100%;
+      background: #131b2e;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 18px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .modal-card h1 {
+      margin: 0 0 8px;
+      font-size: 19px;
+    }
+
+    .modal-card p {
+      margin: 0 0 16px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: #b8c4d9;
+    }
+
+    #btn-start-vr {
+      width: 100%;
+      padding: 12px 18px;
+      border: none;
+      border-radius: 12px;
+      background: #22c55e;
+      color: #06150b;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    #status-note {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #93c5fd;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="vr-canvas"></canvas>
+
+  <div id="cardboard-overlay">
+    <div class="eye-pane left"><div class="lens-vignette"></div></div>
+    <div class="eye-pane right"><div class="lens-vignette"></div></div>
+    <div class="center-divider"></div>
+  </div>
+
+  <button id="btn-exit-vr" class="hud-btn" title="Thoát chế độ VR">✕</button>
+  <button id="btn-recenter" class="hud-btn" title="Đặt lại hướng nhìn">⚙</button>
+
+  <div id="move-controls">
+    <button class="move-btn" id="btn-back">◀ Lùi</button>
+    <button class="move-btn" id="btn-stop">Dừng</button>
+    <button class="move-btn" id="btn-forward">Tiến ▶</button>
+  </div>
+
+  <div id="start-modal">
+    <div class="modal-card">
+      <h1>Mô Phỏng VR Google Cardboard</h1>
+      <p>
+        Xoay ngang iPhone để trải nghiệm đẹp nhất. Bấm nút bên dưới để bật chế độ chia đôi màn hình và cấp quyền cảm biến xoay cho iOS.
+      </p>
+      <button id="btn-start-vr">Bắt đầu VR & Bật cảm biến</button>
+      <div id="status-note"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      const canvas = document.getElementById("vr-canvas");
+      const overlay = document.getElementById("cardboard-overlay");
+      const startModal = document.getElementById("start-modal");
+      const btnStartVr = document.getElementById("btn-start-vr");
+      const btnExitVr = document.getElementById("btn-exit-vr");
+      const btnRecenter = document.getElementById("btn-recenter");
+      const statusNote = document.getElementById("status-note");
+
+      const btnForward = document.getElementById("btn-forward");
+      const btnBack = document.getElementById("btn-back");
+      const btnStop = document.getElementById("btn-stop");
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: "high-performance"
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // Scene & bầu trời chiều dịu
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x132238);
+      scene.fog = new THREE.FogExp2(0x132238, 0.011);
+
+      // Ánh sáng cân bằng, rõ khối
+      const hemiLight = new THREE.HemisphereLight(0x8ab4f8, 0x1e293b, 1.05);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.15);
+      dirLight.position.set(18, 28, 14);
+      scene.add(dirLight);
+
+      // Thảm cỏ rộng
+      const groundGeo = new THREE.PlaneGeometry(240, 240);
+      const groundMat = new THREE.MeshStandardMaterial({
+        color: 0x264e36,
+        roughness: 0.92,
+        metalness: 0.02
+      });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      scene.add(ground);
+
+      // Bục đứng trung tâm
+      const platform = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.3, 2.5, 0.24, 32),
+        new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.7 })
+      );
+      platform.position.set(0, 0.12, 0);
+      scene.add(platform);
+
+      // Tuyến đường uốn cong quanh khu vực để có chiều sâu & xe chạy
+      const roadPoints = [
+        new THREE.Vector3(-42, 0.03, -24),
+        new THREE.Vector3(-14, 0.03, -34),
+        new THREE.Vector3(18, 0.03, -28),
+        new THREE.Vector3(38, 0.03, -6),
+        new THREE.Vector3(24, 0.03, 22),
+        new THREE.Vector3(-12, 0.03, 28),
+        new THREE.Vector3(-38, 0.03, 10)
+      ];
+      const roadCurve = new THREE.CatmullRomCurve3(roadPoints, true);
+      const roadGeo = new THREE.TubeGeometry(roadCurve, 120, 3.2, 6, true);
+      roadGeo.scale(1, 0.02, 1);
+      const roadMat = new THREE.MeshStandardMaterial({
+        color: 0x27303f,
+        roughness: 0.8
+      });
+      const road = new THREE.Mesh(roadGeo, roadMat);
+      road.position.y = 0.02;
+      scene.add(road);
+
+      // Cây xanh & cột đèn dọc tuyến đường
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.9 });
+      const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2f6f44, roughness: 0.8 });
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.4, roughness: 0.4 });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffdf85 });
+
+      const treeCount = 26;
+      for (let i = 0; i < treeCount; i++) {
+        const t = i / treeCount;
+        const pt = roadCurve.getPointAt(t);
+        const tangent = roadCurve.getTangentAt(t).normalize();
+        const side = new THREE.Vector3(-tangent.z, 0, tangent.x);
+        const offset = (i % 2 === 0 ? 1 : -1) * 5.4;
+        const pos = pt.clone().addScaledVector(side, offset);
+
+        // Tránh đặt cây ngay sát bục đứng trung tâm
+        if (pos.distanceTo(new THREE.Vector3(0, 0, 0)) < 5.5) continue;
+
+        if (i % 3 === 0) {
+          // Cột đèn
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 4.8, 10), poleMat);
+          pole.position.set(pos.x, 2.4, pos.z);
+          scene.add(pole);
+
+          const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), bulbMat);
+          lamp.position.set(pos.x, 4.9, pos.z);
+          scene.add(lamp);
+        } else {
+          // Cây đơn giản
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 1.6, 8), trunkMat);
+          trunk.position.set(pos.x, 0.8, pos.z);
+          scene.add(trunk);
+
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(1.35, 3.2, 10), foliageMat);
+          crown.position.set(pos.x, 3.0, pos.z);
+          scene.add(crown);
+        }
+      }
+
+      // Tạo xe di chuyển dọc tuyến đường
+      function createCar(bodyColor) {
+        const car = new THREE.Group();
+        const chassis = new THREE.Mesh(
+          new THREE.BoxGeometry(1.7, 0.65, 3.4),
+          new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.35, metalness: 0.3 })
+        );
+        chassis.position.y = 0.55;
+        car.add(chassis);
+
+        const cabin = new THREE.Mesh(
+          new THREE.BoxGeometry(1.4, 0.5, 1.7),
+          new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.15, metalness: 0.1 })
+        );
+        cabin.position.set(0, 1.05, -0.2);
+        car.add(cabin);
+
+        const headLightMat = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
+        const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+        [-0.55, 0.55].forEach((xOff) => {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), headLightMat);
+          hl.position.set(xOff, 0.58, 1.72);
+          car.add(hl);
+
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.16, 0.08), tailLightMat);
+          tl.position.set(xOff, 0.58, -1.72);
+          car.add(tl);
+        });
+
+        return car;
+      }
+
+      const cars = [
+        { mesh: createCar(0xf59e0b), u: 0.08, speed: 0.032 },
+        { mesh: createCar(0x38bdf8), u: 0.42, speed: 0.026 },
+        { mesh: createCar(0xf43f5e), u: 0.74, speed: 0.03 }
+      ];
+      cars.forEach((c) => scene.add(c.mesh));
+
+      // Rig đầu & hai mắt chia đôi chuẩn Google Cardboard
+      const headRig = new THREE.Group();
+      headRig.position.set(0, 1.75, 4.5);
+      scene.add(headRig);
+
+      const ipd = 0.064;
+      const eyeLeft = new THREE.PerspectiveCamera(75, 0.5, 0.1, 200);
+      const eyeRight = new THREE.PerspectiveCamera(75, 0.5, 0.1, 200);
+      eyeLeft.position.set(-ipd / 2, 0, 0);
+      eyeRight.position.set(ipd / 2, 0, 0);
+      headRig.add(eyeLeft, eyeRight);
+
+      // Góc nhìn ổn định (không tự nghiêng roll liên tục)
+      let yaw = 0;
+      let pitch = 0;
+      let yawOffset = 0;
+      let sensorYaw = 0;
+      let sensorPitch = 0;
+      let has
