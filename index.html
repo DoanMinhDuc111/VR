@@ -169,7 +169,7 @@
           uniform vec2 uResolution;
           varying vec2 vUv;
 
-          // 4 cạnh cong vừa phải, 4 góc nhọn, không viền bao ngoài
+          // 4 cạnh cong giảm nhẹ, 4 góc nhọn, mép trong vươn gần sát vạch trắng giữa
           vec3 renderSharpCurvedEye(sampler2D tex, vec2 fragCoord, float xMin, float xMax, float yMin, float yMax) {
             if (fragCoord.x < xMin || fragCoord.x > xMax || fragCoord.y < yMin || fragCoord.y > yMax) {
               return vec3(0.0);
@@ -182,18 +182,18 @@
               ((fragCoord.y - yMin) / hEye) * 2.0 - 1.0
             );
 
-            // Giảm nhẹ độ cong gối đầu để nhìn dịu hơn
+            // Giảm nhẹ độ cong gối đầu để các cạnh dịu hơn
             float r2 = dot(local, local);
-            float k1 = 0.20;
-            float k2 = 0.08;
+            float k1 = 0.13;
+            float k2 = 0.04;
             vec2 warped = local * (1.0 + k1 * r2 + k2 * r2 * r2);
 
-            // Giảm nhẹ độ uốn cong 4 cạnh nhưng vẫn giữ 4 góc giao nhau sắc nhọn
-            float curveX = 0.115 * (warped.y * warped.y);
-            float curveY = 0.085 * (warped.x * warped.x);
+            // Giảm nhẹ độ cong 4 cạnh và nới biên ngang để sát vạch trắng giữa hơn
+            float curveX = 0.075 * (local.y * local.y);
+            float curveY = 0.060 * (local.x * local.x);
 
-            float boundX = 0.965 - curveX;
-            float boundY = 0.965 - curveY;
+            float boundX = 1.08 - curveX;
+            float boundY = 1.03 - curveY;
 
             float dx = boundX - abs(warped.x);
             float dy = boundY - abs(warped.y);
@@ -204,7 +204,7 @@
             }
 
             float aa = smoothstep(0.0, 0.008, edgeDist);
-            vec2 sampleUv = clamp(warped * 0.5 + 0.5, 0.002, 0.998);
+            vec2 sampleUv = clamp(local * 0.5 + 0.5, 0.002, 0.998);
             return texture2D(tex, sampleUv).rgb * aa;
           }
 
@@ -215,8 +215,7 @@
 
             float padX = max(14.0, uResolution.x * 0.018);
             float padY = max(28.0, uResolution.y * 0.055);
-            // Kéo 2 thấu kính sát lại gần vạch trắng ở giữa
-            float gapHalf = 1.5;
+            float gapHalf = 1.0;
 
             float yMin = padY;
             float yMax = uResolution.y - padY;
