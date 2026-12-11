@@ -23,34 +23,13 @@
     }
     #btn-close { left: 18px; }
     #btn-gear { right: 18px; font-size: 22px; }
-
-    #bottom-bar {
-      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
-      display: flex; gap: 8px; background: rgba(15, 23, 42, 0.78);
-      padding: 6px 10px; border-radius: 999px;
-      border: 1px solid rgba(255,255,255,0.18); z-index: 20;
-    }
-    .ctrl-btn {
-      border: 1px solid rgba(255,255,255,0.22); background: rgba(30, 41, 59, 0.8);
-      color: #f8fafc; padding: 7px 14px; border-radius: 999px;
-      font-size: 13px; font-weight: 600; cursor: pointer;
-    }
-    .ctrl-btn.active {
-      background: #38bdf8; color: #061322; border-color: #38bdf8;
-    }
   </style>
 </head>
 <body>
   <canvas id="vr-canvas"></canvas>
 
   <button id="btn-close" class="icon-btn" type="button" title="Đặt lại hướng nhìn" onclick="resetPose()">×</button>
-  <button id="btn-gear" class="icon-btn" type="button" title="Bật cảm biến xoay" onclick="enableGyro()">⚙</button>
-
-  <div id="bottom-bar">
-    <button id="btn-back" class="ctrl-btn" type="button" onclick="setMove(-1)">◀ Lùi</button>
-    <button id="btn-stop" class="ctrl-btn" type="button" onclick="setMove(0)">Dừng</button>
-    <button id="btn-fwd" class="ctrl-btn active" type="button" onclick="setMove(1)">Tiến ▶</button>
-  </div>
+  <button id="btn-gear" class="icon-btn" type="button" title="Ẩn chuột / khóa góc nhìn" onclick="togglePointerLock()">⚙</button>
 
   <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
   <script>
@@ -69,7 +48,6 @@
       sun.position.set(18, 28, 16);
       scene.add(sun);
 
-      // Mặt sàn và lối đi
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(240, 240),
         new THREE.MeshStandardMaterial({ color: 0x3f6844, roughness: 0.88 })
@@ -88,7 +66,6 @@
       pathGeo.scale(1, 0.02, 1);
       scene.add(new THREE.Mesh(pathGeo, new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.78 })));
 
-      // Cụm khối kiến trúc / vật thể trưng bày hai bên lối đi để dễ quan sát chiều sâu
       const wallMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72 });
       const woodMat = new THREE.MeshStandardMaterial({ color: 0xb07d4f, roughness: 0.75 });
       const accentMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45 });
@@ -124,7 +101,6 @@
       exhibit.position.set(-2.5, 0.65, -9.5);
       scene.add(exhibit);
 
-      // Cây xanh và cột đèn ở vòng ngoài
       const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
       const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e7d46, roughness: 0.82 });
       for (let i = 0; i < 24; i++) {
@@ -143,7 +119,6 @@
         scene.add(crown);
       }
 
-      // Rig camera hai mắt
       const rig = new THREE.Group();
       rig.position.set(1, 1.75, 4);
       scene.add(rig);
@@ -155,7 +130,6 @@
       camR.position.set(ipd / 2, 0, 0);
       rig.add(camL, camR);
 
-      // Render target cho từng mắt + shader ghép 2 thấu kính bo cong trên nền đen
       const rtL = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
       const rtR = new THREE.WebGLRenderTarget(1024, 1024, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
 
@@ -180,17 +154,14 @@
           uniform float uAspect;
           varying vec2 vUv;
 
-          // Biến dạng thấu kính cong kiểu Cardboard và cắt viền đen xung quanh
-          vec3 sampleEye(sampler2D tex, vec2 localUv, float sideSign) {
+          vec3 sampleEye(sampler2D tex, vec2 localUv) {
             vec2 p = localUv * 2.0 - 1.0;
-            // Tỉ lệ khung kính hơi vuông/bo tròn như ảnh tham chiếu
             vec2 scaled = vec2(p.x * 1.05, p.y * 1.05);
             float r2 = dot(scaled, scaled);
             float k1 = 0.20;
             float k2 = 0.08;
             vec2 warped = p * (1.0 + k1 * r2 + k2 * r2 * r2);
 
-            // Bo góc kiểu thấu kính Cardboard
             vec2 box = abs(warped * vec2(1.02, 1.04));
             float cornerDist = length(max(box - vec2(0.82, 0.78), 0.0));
             float mask = 1.0 - smoothstep(0.08, 0.14, cornerDist);
@@ -206,13 +177,12 @@
             vec3 col = vec3(0.0);
             if (vUv.x < 0.5) {
               vec2 lUv = vec2(vUv.x * 2.0, vUv.y);
-              col = sampleEye(uTexL, lUv, -1.0);
+              col = sampleEye(uTexL, lUv);
             } else {
               vec2 rUv = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-              col = sampleEye(uTexR, rUv, 1.0);
+              col = sampleEye(uTexR, rUv);
             }
 
-            // Vạch chia ngắn ở giữa khu vực thấu kính như ảnh tham chiếu
             float distCenterX = abs(vUv.x - 0.5);
             if (distCenterX < 0.0014 && abs(vUv.y - 0.44) < 0.14) {
               col = mix(col, vec3(0.95), 0.75);
@@ -224,16 +194,8 @@
       });
       compScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), compMat));
 
-      // Điều khiển góc nhìn ổn định & di chuyển
-      let yaw = 0, pitch = 0, moveDir = 1;
-      let dragging = false, px = 0, py = 0;
-
-      window.setMove = function (dir) {
-        moveDir = dir;
-        document.getElementById("btn-back").classList.toggle("active", dir === -1);
-        document.getElementById("btn-stop").classList.toggle("active", dir === 0);
-        document.getElementById("btn-fwd").classList.toggle("active", dir === 1);
-      };
+      let yaw = 0, pitch = 0;
+      const keys = Object.create(null);
 
       window.resetPose = function () {
         yaw = 0;
@@ -241,25 +203,51 @@
         rig.position.set(1, 1.75, 4);
       };
 
-      window.enableGyro = async function () {
-        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
-          await DeviceOrientationEvent.requestPermission().catch(() => {});
+      window.togglePointerLock = function () {
+        if (document.pointerLockElement === canvas) {
+          document.exitPointerLock();
+        } else if (canvas.requestPointerLock) {
+          canvas.requestPointerLock();
         }
-        window.addEventListener("deviceorientation", (e) => {
-          if (e.alpha === null || e.beta === null) return;
-          yaw = -THREE.MathUtils.degToRad(e.alpha);
-          pitch = THREE.MathUtils.degToRad(THREE.MathUtils.clamp((e.beta - 45) * 0.5, -28, 28));
-        }, { passive: true });
       };
 
-      canvas.addEventListener("pointerdown", (e) => { dragging = true; px = e.clientX; py = e.clientY; });
-      window.addEventListener("pointermove", (e) => {
+      canvas.addEventListener("click", function () {
+        if (document.pointerLockElement !== canvas && canvas.requestPointerLock) {
+          canvas.requestPointerLock();
+        }
+      });
+
+      let dragging = false, px = 0, py = 0;
+      canvas.addEventListener("pointerdown", function (e) {
+        dragging = true;
+        px = e.clientX;
+        py = e.clientY;
+      });
+
+      window.addEventListener("pointermove", function (e) {
+        if (document.pointerLockElement === canvas) {
+          yaw -= (e.movementX || 0) * 0.0024;
+          pitch = THREE.MathUtils.clamp(pitch - (e.movementY || 0) * 0.002, -0.65, 0.65);
+          return;
+        }
         if (!dragging) return;
         yaw -= (e.clientX - px) * 0.004;
         pitch = THREE.MathUtils.clamp(pitch - (e.clientY - py) * 0.003, -0.65, 0.65);
-        px = e.clientX; py = e.clientY;
+        px = e.clientX;
+        py = e.clientY;
       });
-      window.addEventListener("pointerup", () => { dragging = false; });
+
+      window.addEventListener("pointerup", function () {
+        dragging = false;
+      });
+
+      window.addEventListener("keydown", function (e) {
+        keys[e.code] = true;
+      });
+
+      window.addEventListener("keyup", function (e) {
+        keys[e.code] = false;
+      });
 
       function resize() {
         const w = window.innerWidth;
@@ -280,6 +268,8 @@
 
       const clock = new THREE.Clock();
       const fwd = new THREE.Vector3();
+      const right = new THREE.Vector3();
+      const moveVec = new THREE.Vector3();
 
       function animate() {
         requestAnimationFrame(animate);
@@ -290,9 +280,22 @@
         rig.rotation.x = pitch;
         rig.rotation.z = 0;
 
-        if (moveDir !== 0) {
+        let moveForward = 0;
+        let moveRight = 0;
+        if (keys["KeyW"] || keys["ArrowUp"]) moveForward += 1;
+        if (keys["KeyS"] || keys["ArrowDown"]) moveForward -= 1;
+        if (keys["KeyD"] || keys["ArrowRight"]) moveRight += 1;
+        if (keys["KeyA"] || keys["ArrowLeft"]) moveRight -= 1;
+
+        if (moveForward !== 0 || moveRight !== 0) {
           fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
-          rig.position.addScaledVector(fwd, moveDir * 2.8 * dt);
+          right.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
+          moveVec.set(0, 0, 0)
+            .addScaledVector(fwd, moveForward)
+            .addScaledVector(right, moveRight)
+            .normalize();
+
+          rig.position.addScaledVector(moveVec, 3.6 * dt);
           const dist = Math.hypot(rig.position.x - 1, rig.position.z + 4);
           if (dist > 22) {
             const s = 22 / dist;
