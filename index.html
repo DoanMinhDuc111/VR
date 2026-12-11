@@ -139,8 +139,8 @@
       scene.add(rig);
 
       const ipd = 0.064;
-      const camL = new THREE.PerspectiveCamera(78, 0.88, 0.1, 220);
-      const camR = new THREE.PerspectiveCamera(78, 0.88, 0.1, 220);
+      const camL = new THREE.PerspectiveCamera(80, 1.05, 0.1, 220);
+      const camR = new THREE.PerspectiveCamera(80, 1.05, 0.1, 220);
       camL.position.set(-ipd / 2, 0, 0);
       camR.position.set(ipd / 2, 0, 0);
       rig.add(camL, camR);
@@ -169,30 +169,39 @@
           uniform vec2 uResolution;
           varying vec2 vUv;
 
-          vec3 renderLensEye(sampler2D tex, vec2 fragCoord, vec2 eyeCenterPx, vec2 eyeHalfSizePx) {
-            vec2 delta = (fragCoord - eyeCenterPx) / eyeHalfSizePx;
-            if (abs(delta.x) > 1.05 || abs(delta.y) > 1.05) {
+          // Mở rộng 2 khung thấu kính lớn phủ gần trọn nửa màn hình, sát vạch chia giữa và có viền rõ nét
+          vec3 renderWideLensEye(sampler2D tex, vec2 fragCoord, float xMin, float xMax, float yMin, float yMax) {
+            if (fragCoord.x < xMin || fragCoord.x > xMax || fragCoord.y < yMin || fragCoord.y > yMax) {
               return vec3(0.0);
             }
 
-            float r2 = dot(delta * 0.9, delta * 0.9);
-            float k1 = 0.15;
-            float k2 = 0.04;
-            vec2 warped = delta * (1.0 + k1 * r2 + k2 * r2 * r2);
+            float wEye = max(xMax - xMin, 1.0);
+            float hEye = max(yMax - yMin, 1.0);
+            vec2 local = vec2(
+              ((fragCoord.x - xMin) / wEye) * 2.0 - 1.0,
+              ((fragCoord.y - yMin) / hEye) * 2.0 - 1.0
+            );
 
+            // Biến dạng gối đầu nhẹ để giữ 4 cạnh cong tự nhiên
+            float r2 = dot(local * 0.85, local * 0.85);
+            float k1 = 0.14;
+            float k2 = 0.04;
+            vec2 warped = local * (1.0 + k1 * r2 + k2 * r2 * r2);
+
+            // Bo góc lớn để phủ rộng mà vẫn cong đẹp ở 4 góc
             vec2 q = abs(warped);
-            float cornerDist = length(max(q - vec2(0.85, 0.83), 0.0));
-            float insideMask = 1.0 - smoothstep(0.066, 0.076, cornerDist);
+            float cornerDist = length(max(q - vec2(0.89, 0.88), 0.0));
+            float insideMask = 1.0 - smoothstep(0.085, 0.102, cornerDist);
 
             vec2 sampleUv = warped * 0.5 + 0.5;
             if (sampleUv.x < 0.002 || sampleUv.x > 0.998 || sampleUv.y < 0.002 || sampleUv.y > 0.998 || insideMask <= 0.001) {
               return vec3(0.0);
             }
 
-            // Viền khung thấu kính rõ nét trên nền đen
-            float rimLine = smoothstep(0.054, 0.066, cornerDist) * insideMask;
+            // Viền mảnh sắc nét quanh khung kính
+            float rimLine = smoothstep(0.070, 0.085, cornerDist) * insideMask;
             vec3 texCol = texture2D(tex, sampleUv).rgb;
-            texCol = mix(texCol, vec3(0.03), rimLine * 0.7);
+            texCol = mix(texCol, vec3(0.02), rimLine * 0.75);
             return texCol * insideMask;
           }
 
@@ -201,27 +210,31 @@
             float midX = uResolution.x * 0.5;
             float midY = uResolution.y * 0.5;
 
-            // Kích thước thấu kính cân đối lớn hơn và sát nhau hơn giống ảnh mẫu
-            bool isLandscape = uResolution.x >= uResolution.y;
-            float eyeHalfH = isLandscape ? (uResolution.y * 0.35) : (uResolution.y * 0.17);
-            float eyeHalfW = eyeHalfH * 0.88;
+            // Chừa viền đen mỏng quanh khung hình và khe hở nhỏ ở tâm giữa
+            float padX = max(14.0, uResolution.x * 0.018);
+            float padY = max(28.0, uResolution.y * 0.055);
+            float gapHalf = max(2.0, uResolution.x * 0.002);
 
-            // Khoảng cách hẹp giữa hai ô kính sát vạch chia giữa
-            float gapHalfPx = max(3.0, uResolution.x * 0.003);
-            vec2 leftCenterPx = vec2(midX - gapHalfPx - eyeHalfW, midY);
-            vec2 rightCenterPx = vec2(midX + gapHalfPx + eyeHalfW, midY);
+            float yMin = padY;
+            float yMax = uResolution.y - padY;
+
+            // Mắt trái & mắt phải phủ gần trọn hai nửa màn hình, sát nhau ở giữa
+            float leftXMin = padX;
+            float leftXMax = midX - gapHalf;
+            float rightXMin = midX + gapHalf;
+            float rightXMax = uResolution.x - padX;
 
             vec3 col = vec3(0.0);
             if (fragCoord.x < midX) {
-              col = renderLensEye(uTexL, fragCoord, leftCenterPx, vec2(eyeHalfW, eyeHalfH));
+              col = renderWideLensEye(uTexL, fragCoord, leftXMin, leftXMax, yMin, yMax);
             } else {
-              col = renderLensEye(uTexR, fragCoord, rightCenterPx, vec2(eyeHalfW, eyeHalfH));
+              col = renderWideLensEye(uTexR, fragCoord, rightXMin, rightXMax, yMin, yMax);
             }
 
-            // Thanh kẻ trắng mảnh ở giữa và nằm gọn ở phần nửa dưới
+            // Thanh kẻ trắng mảnh ở giữa và hạ thấp xuống nửa dưới
             float distFromCenterX = abs(fragCoord.x - midX);
-            float lineBottomY = midY - eyeHalfH * 1.18;
-            float lineTopY = midY - eyeHalfH * 0.12;
+            float lineBottomY = yMin + (yMax - yMin) * 0.04;
+            float lineTopY = midY - (yMax - yMin) * 0.03;
             if (distFromCenterX <= 0.6 && fragCoord.y >= lineBottomY && fragCoord.y <= lineTopY) {
               col = vec3(0.95);
             }
@@ -314,8 +327,8 @@
         const eyeSize = Math.max(512, Math.min(1280, Math.floor(Math.max(w * 0.5, h))));
         rtL.setSize(eyeSize, eyeSize);
         rtR.setSize(eyeSize, eyeSize);
-        camL.aspect = 0.88;
-        camR.aspect = 0.88;
+        camL.aspect = 1.05;
+        camR.aspect = 1.05;
         camL.updateProjectionMatrix();
         camR.updateProjectionMatrix();
       }
