@@ -139,8 +139,8 @@
       scene.add(rig);
 
       const ipd = 0.064;
-      const camL = new THREE.PerspectiveCamera(82, 1.05, 0.1, 220);
-      const camR = new THREE.PerspectiveCamera(82, 1.05, 0.1, 220);
+      const camL = new THREE.PerspectiveCamera(82, 1.0, 0.1, 220);
+      const camR = new THREE.PerspectiveCamera(82, 1.0, 0.1, 220);
       camL.position.set(-ipd / 2, 0, 0);
       camR.position.set(ipd / 2, 0, 0);
       rig.add(camL, camR);
@@ -169,8 +169,8 @@
           uniform vec2 uResolution;
           varying vec2 vUv;
 
-          // 4 cạnh cong giảm nhẹ, 4 góc nhọn, mép trong vươn gần sát vạch trắng giữa
-          vec3 renderSharpCurvedEye(sampler2D tex, vec2 fragCoord, float xMin, float xMax, float yMin, float yMax) {
+          // Sát vạch trắng giữa hơn, giảm nhẹ độ ngang và chừa khoảng trống 2 bên vừa phải
+          vec3 renderSharpCurvedEye(sampler2D tex, vec2 fragCoord, float xMin, float xMax, float yMin, float yMax, float sideSign) {
             if (fragCoord.x < xMin || fragCoord.x > xMax || fragCoord.y < yMin || fragCoord.y > yMax) {
               return vec3(0.0);
             }
@@ -182,21 +182,19 @@
               ((fragCoord.y - yMin) / hEye) * 2.0 - 1.0
             );
 
-            // Giảm nhẹ độ cong gối đầu để các cạnh dịu hơn
             float r2 = dot(local, local);
             float k1 = 0.13;
             float k2 = 0.04;
             vec2 warped = local * (1.0 + k1 * r2 + k2 * r2 * r2);
 
-            // Giảm nhẹ độ cong 4 cạnh và nới biên ngang để sát vạch trắng giữa hơn
             float curveX = 0.075 * (local.y * local.y);
             float curveY = 0.060 * (local.x * local.x);
 
-            float boundX = 1.08 - curveX;
-            float boundY = 1.03 - curveY;
-
-            float dx = boundX - abs(warped.x);
-            float dy = boundY - abs(warped.y);
+            // Dịch nhẹ phần cắt vào trong phía vạch trắng giữa để hai mắt sát nhau hơn nữa
+            float shiftInward = -sideSign * 0.07;
+            float xCoord = warped.x + shiftInward;
+            float dx = (1.12 - curveX) - abs(xCoord);
+            float dy = (1.03 - curveY) - abs(warped.y);
             float edgeDist = min(dx, dy);
 
             if (edgeDist < 0.0) {
@@ -213,9 +211,10 @@
             float midX = uResolution.x * 0.5;
             float midY = uResolution.y * 0.5;
 
-            float padX = max(14.0, uResolution.x * 0.018);
+            // Chừa khoảng trống 2 bên nhẹ và thu bớt chiều ngang để hai mắt bớt bè ngang
+            float padX = max(36.0, uResolution.x * 0.052);
             float padY = max(28.0, uResolution.y * 0.055);
-            float gapHalf = 1.0;
+            float gapHalf = 0.0;
 
             float yMin = padY;
             float yMax = uResolution.y - padY;
@@ -227,9 +226,9 @@
 
             vec3 col = vec3(0.0);
             if (fragCoord.x < midX) {
-              col = renderSharpCurvedEye(uTexL, fragCoord, leftXMin, leftXMax, yMin, yMax);
+              col = renderSharpCurvedEye(uTexL, fragCoord, leftXMin, leftXMax, yMin, yMax, -1.0);
             } else {
-              col = renderSharpCurvedEye(uTexR, fragCoord, rightXMin, rightXMax, yMin, yMax);
+              col = renderSharpCurvedEye(uTexR, fragCoord, rightXMin, rightXMax, yMin, yMax, 1.0);
             }
 
             // Thanh kẻ trắng mảnh ở giữa và hạ thấp xuống nửa dưới
@@ -328,8 +327,8 @@
         const eyeSize = Math.max(512, Math.min(1280, Math.floor(Math.max(w * 0.5, h))));
         rtL.setSize(eyeSize, eyeSize);
         rtR.setSize(eyeSize, eyeSize);
-        camL.aspect = 1.05;
-        camR.aspect = 1.05;
+        camL.aspect = 1.0;
+        camR.aspect = 1.0;
         camL.updateProjectionMatrix();
         camR.updateProjectionMatrix();
       }
