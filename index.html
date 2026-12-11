@@ -169,7 +169,7 @@
           uniform vec2 uResolution;
           varying vec2 vUv;
 
-          // Cắt 4 cạnh cong sâu, 4 góc giao nhau sắc nhọn, không có viền bao ngoài
+          // 4 cạnh cong vừa phải, 4 góc nhọn, không viền bao ngoài
           vec3 renderSharpCurvedEye(sampler2D tex, vec2 fragCoord, float xMin, float xMax, float yMin, float yMax) {
             if (fragCoord.x < xMin || fragCoord.x > xMax || fragCoord.y < yMin || fragCoord.y > yMax) {
               return vec3(0.0);
@@ -182,21 +182,19 @@
               ((fragCoord.y - yMin) / hEye) * 2.0 - 1.0
             );
 
-            // Biến dạng gối đầu mạnh hơn để các cạnh uốn cong rõ rệt
+            // Giảm nhẹ độ cong gối đầu để nhìn dịu hơn
             float r2 = dot(local, local);
-            float k1 = 0.28;
-            float k2 = 0.12;
+            float k1 = 0.20;
+            float k2 = 0.08;
             vec2 warped = local * (1.0 + k1 * r2 + k2 * r2 * r2);
 
-            // Đường biên 4 cạnh cong lõm/lồi sắc nét giao nhau tại 4 góc nhọn:
-            // Cạnh trái/phải cong vào trong khi đi lên/xuống; cạnh trên/dưới cong nhẹ theo ngang
-            float curveX = 0.16 * (warped.y * warped.y);
-            float curveY = 0.12 * (warped.x * warped.x);
+            // Giảm nhẹ độ uốn cong 4 cạnh nhưng vẫn giữ 4 góc giao nhau sắc nhọn
+            float curveX = 0.115 * (warped.y * warped.y);
+            float curveY = 0.085 * (warped.x * warped.x);
 
-            float boundX = 0.96 - curveX;
-            float boundY = 0.96 - curveY;
+            float boundX = 0.965 - curveX;
+            float boundY = 0.965 - curveY;
 
-            // Góc nhọn: điểm nằm trong khi cả |warped.x| <= boundX và |warped.y| <= boundY
             float dx = boundX - abs(warped.x);
             float dy = boundY - abs(warped.y);
             float edgeDist = min(dx, dy);
@@ -205,9 +203,7 @@
               return vec3(0.0);
             }
 
-            // Khử răng cưa mỏng sát biên mà không tạo viền tối/sáng
             float aa = smoothstep(0.0, 0.008, edgeDist);
-
             vec2 sampleUv = clamp(warped * 0.5 + 0.5, 0.002, 0.998);
             return texture2D(tex, sampleUv).rgb * aa;
           }
@@ -219,7 +215,8 @@
 
             float padX = max(14.0, uResolution.x * 0.018);
             float padY = max(28.0, uResolution.y * 0.055);
-            float gapHalf = max(2.0, uResolution.x * 0.002);
+            // Kéo 2 thấu kính sát lại gần vạch trắng ở giữa
+            float gapHalf = 1.5;
 
             float yMin = padY;
             float yMax = uResolution.y - padY;
